@@ -78,7 +78,7 @@ export default async function TeamsSettingBillingPage({ params }: TeamsSettingsB
       </Card>
 
       <section className="mt-6">
-        <TeamBillingInvoicesDataTable />
+        <TeamBillingInvoicesDataTable teamId={team.id} />
       </section>
     </div>
   );

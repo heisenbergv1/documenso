@@ -54,6 +54,9 @@ export const transferTeamSubscription = async ({
           quantity: numberOfSeats,
         },
       ],
+      metadata: {
+        teamId: team.id.toString(),
+      },
     };
 
     // If no payment method is attached to the new owner Stripe customer account, send an

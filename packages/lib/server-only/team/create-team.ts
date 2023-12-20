@@ -11,6 +11,7 @@ import { Prisma, TeamMemberRole } from '@documenso/prisma/client';
 
 import { IS_BILLING_ENABLED, WEBAPP_BASE_URL } from '../../constants/app';
 import { AppError, AppErrorCode } from '../../errors/app-error';
+import { stripe } from '../stripe';
 
 export type CreateTeamOptions = {
   /**
@@ -166,7 +167,7 @@ export const createTeamFromPendingTeam = async ({
       },
     });
 
-    await tx.team.create({
+    const team = await tx.team.create({
       data: {
         name: pendingTeam.name,
         url: pendingTeam.url,
@@ -182,5 +183,18 @@ export const createTeamFromPendingTeam = async ({
         },
       },
     });
+
+    // Attach the team ID to the subscription metadata so we can keep track of it if the team changes ownership.
+    await stripe.subscriptions
+      .update(subscriptionId, {
+        metadata: {
+          teamId: team.id.toString(),
+        },
+      })
+      .catch((e) => {
+        console.error(e);
+        // Non-critical error, but we want to log it so we can rectify it.
+        // Todo: Teams - Send alert.
+      });
   });
 };

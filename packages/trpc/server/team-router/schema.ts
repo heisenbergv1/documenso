@@ -2,6 +2,12 @@ import { z } from 'zod';
 
 import { TeamMemberRole } from '@documenso/prisma/client';
 
+const GenericFindQuerySchema = z.object({
+  term: z.string().optional(),
+  page: z.number().optional(),
+  perPage: z.number().optional(),
+});
+
 export const ZAddTeamEmailVerificationMutationSchema = z.object({
   teamId: z.number(),
   name: z.string().trim().min(1, { message: 'Please enter a valid name.' }),
@@ -57,31 +63,21 @@ export const ZDeleteTeamTransferRequestMutationSchema = z.object({
   teamId: z.number(),
 });
 
-export const ZFindTeamMemberInvitesQuerySchema = z.object({
+export const ZFindTeamInvoicesQuerySchema = z.object({
   teamId: z.number(),
-  term: z.string().optional(),
-  page: z.number().optional(),
-  perPage: z.number().optional(),
 });
 
-export const ZFindTeamMembersQuerySchema = z.object({
+export const ZFindTeamMemberInvitesQuerySchema = GenericFindQuerySchema.extend({
   teamId: z.number(),
-  term: z.string().optional(),
-  page: z.number().optional(),
-  perPage: z.number().optional(),
 });
 
-export const ZFindTeamsQuerySchema = z.object({
-  term: z.string().optional(),
-  page: z.number().optional(),
-  perPage: z.number().optional(),
+export const ZFindTeamMembersQuerySchema = GenericFindQuerySchema.extend({
+  teamId: z.number(),
 });
 
-export const ZFindTeamsPendingQuerySchema = z.object({
-  term: z.string().optional(),
-  page: z.number().optional(),
-  perPage: z.number().optional(),
-});
+export const ZFindTeamsQuerySchema = GenericFindQuerySchema;
+
+export const ZFindTeamsPendingQuerySchema = GenericFindQuerySchema;
 
 export const ZGetTeamQuerySchema = z.object({
   teamId: z.number(),

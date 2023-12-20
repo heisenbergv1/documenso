@@ -10,6 +10,7 @@ import { deleteTeamMemberInvitations } from '@documenso/lib/server-only/team/del
 import { deleteTeamMembers } from '@documenso/lib/server-only/team/delete-team-members';
 import { deleteTeamPending } from '@documenso/lib/server-only/team/delete-team-pending';
 import { deleteTeamTransferRequest } from '@documenso/lib/server-only/team/delete-team-transfer-request';
+import { findTeamInvoices } from '@documenso/lib/server-only/team/find-team-invoices';
 import { findTeamMemberInvites } from '@documenso/lib/server-only/team/find-team-member-invites';
 import { findTeamMembers } from '@documenso/lib/server-only/team/find-team-members';
 import { findTeams } from '@documenso/lib/server-only/team/find-teams';
@@ -38,6 +39,7 @@ import {
   ZDeleteTeamMutationSchema,
   ZDeleteTeamPendingMutationSchema,
   ZDeleteTeamTransferRequestMutationSchema,
+  ZFindTeamInvoicesQuerySchema,
   ZFindTeamMemberInvitesQuerySchema,
   ZFindTeamMembersQuerySchema,
   ZFindTeamsPendingQuerySchema,
@@ -215,6 +217,21 @@ export const teamRouter = router({
     .mutation(async ({ input, ctx }) => {
       try {
         return await deleteTeamTransferRequest({
+          userId: ctx.user.id,
+          ...input,
+        });
+      } catch (err) {
+        console.error(err);
+
+        throw AppError.parseErrorToTRPCError(err);
+      }
+    }),
+
+  findTeamInvoices: authenticatedProcedure
+    .input(ZFindTeamInvoicesQuerySchema)
+    .query(async ({ input, ctx }) => {
+      try {
+        return await findTeamInvoices({
           userId: ctx.user.id,
           ...input,
         });

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 
 import { File } from 'lucide-react';
+import { DateTime } from 'luxon';
 
 import { trpc } from '@documenso/trpc/react';
 import { Button } from '@documenso/ui/primitives/button';
@@ -11,25 +12,39 @@ import { DataTablePagination } from '@documenso/ui/primitives/data-table-paginat
 import { Skeleton } from '@documenso/ui/primitives/skeleton';
 import { TableCell } from '@documenso/ui/primitives/table';
 
-// Todo: Teams.
-export default function TeamBillingInvoicesDataTable() {
-  const { data, isLoading, isInitialLoading, isLoadingError } = trpc.team.findTeams.useQuery(
-    {},
+export type TeamBillingInvoicesDataTableProps = {
+  teamId: number;
+};
+
+export default function TeamBillingInvoicesDataTable({
+  teamId,
+}: TeamBillingInvoicesDataTableProps) {
+  const {
+    data: result,
+    isLoading,
+    isInitialLoading,
+    isLoadingError,
+  } = trpc.team.findTeamInvoices.useQuery(
+    {
+      teamId,
+    },
     {
       keepPreviousData: true,
     },
   );
 
-  const onPaginationChange = (_page: number, _perPage: number) => {
-    // updateSearchParams({
-    //   page,
-    //   perPage,
-    // });
+  const formatCurrency = (currency: string, amount: number) => {
+    const formatter = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: currency,
+    });
+
+    return formatter.format(amount);
   };
 
-  const results = data ?? {
-    data: [],
-    perPage: 10,
+  const results = {
+    data: result?.data ?? [],
+    perPage: 100,
     currentPage: 1,
     totalPages: 1,
   };
@@ -39,38 +54,54 @@ export default function TeamBillingInvoicesDataTable() {
       columns={[
         {
           header: 'Invoice',
-          accessorKey: 'name',
-          cell: () => (
+          accessorKey: 'created',
+          cell: ({ row }) => (
             <div className="flex max-w-xs items-center gap-2">
               <File className="h-6 w-6" />
 
               <div className="flex flex-col text-sm">
-                <span className="text-foreground/80 font-semibold">November 2023</span>
-                <span className="text-muted-foreground">3 Seats</span>
+                <span className="text-foreground/80 font-semibold">
+                  {DateTime.fromSeconds(row.original.created).toFormat('MMMM yyyy')}
+                </span>
+                <span className="text-muted-foreground">
+                  {row.original.quantity} {row.original.quantity > 1 ? 'Seats' : 'Seat'}
+                </span>
               </div>
             </div>
           ),
         },
         {
           header: 'Status',
-          accessorKey: 'createdAt',
-          cell: () => 'Paid',
+          accessorKey: 'paid',
+          cell: ({ row }) => (row.original.paid ? 'Paid' : 'Not paid'),
         },
         {
           header: 'Amount',
-          accessorKey: 'createdAt',
-          cell: () => '$20',
+          accessorKey: 'total',
+          cell: ({ row }) => formatCurrency(row.original.currency, row.original.total / 100),
         },
         {
           id: 'actions',
-          cell: () => (
+          cell: ({ row }) => (
             <div className="flex justify-end space-x-2">
-              <Button variant="outline" asChild>
-                <Link href={`/`}>View</Link>
+              <Button
+                variant="outline"
+                asChild
+                disabled={typeof row.original.hostedInvoicePdf !== 'string'}
+              >
+                <Link href={row.original.hostedInvoicePdf ?? ''} target="_blank">
+                  View
+                </Link>
               </Button>
 
-              <Button variant="outline" asChild>
-                <Link href={`/`}>Download</Link>
+              <Button
+                variant="outline"
+                asChild
+                disabled={typeof row.original.hostedInvoicePdf !== 'string'}
+              >
+                <Link href={row.original.invoicePdf ?? ''} target="_blank">
+                  Download
+                </Link>
               </Button>
             </div>
           ),
@@ -80,7 +111,6 @@ export default function TeamBillingInvoicesDataTable() {
       perPage={results.perPage}
       currentPage={results.currentPage}
       totalPages={results.totalPages}
-      onPaginationChange={onPaginationChange}
       error={{
         enable: isLoadingError,
       }}
