@@ -1,36 +1,40 @@
 import { getCheckoutSession } from '@documenso/ee/server-only/stripe/get-checkout-session';
+import { getStripeCustomerIdByUser } from '@documenso/ee/server-only/stripe/get-customer';
 import { prisma } from '@documenso/prisma';
 
 import { WEBAPP_BASE_URL } from '../../constants/app';
 import { AppError, AppErrorCode } from '../../errors/app-error';
+import { getTeamSeatPriceId } from '../../utils/billing';
 
 export type CreateTeamPendingCheckoutSession = {
   userId: number;
-  teamPendingId: number;
+  pendingTeamId: number;
 };
 
 export const createTeamPendingCheckoutSession = async ({
   userId,
-  teamPendingId,
+  pendingTeamId,
 }: CreateTeamPendingCheckoutSession) => {
-  if (!process.env.NEXT_PUBLIC_STRIPE_TEAM_SEAT_PRICE_ID) {
-    throw new AppError('INVALID_CONFIG', 'Stripe team seat price ID is not set.');
-  }
-
-  const user = await prisma.user.findUniqueOrThrow({
+  const teamPendingCreation = await prisma.teamPending.findFirstOrThrow({
     where: {
-      id: userId,
+      id: pendingTeamId,
+      ownerUserId: userId,
+    },
+    include: {
+      owner: true,
     },
   });
 
-  // Todo: Teams - Attach this in the checkout to associate.
-  console.log(teamPendingId);
+  const stripeCustomerId = await getStripeCustomerIdByUser(teamPendingCreation.owner);
 
   try {
     const stripeCheckoutSession = await getCheckoutSession({
-      customerId: '', // Todo: Teams - Use user stripe customer ID.
-      priceId: process.env.NEXT_PUBLIC_STRIPE_TEAM_SEAT_PRICE_ID,
+      customerId: stripeCustomerId,
+      priceId: getTeamSeatPriceId(),
       returnUrl: `${WEBAPP_BASE_URL}/settings/teams`,
+      subscriptionMetadata: {
+        pendingTeamId: pendingTeamId.toString(),
+      },
     });
 
     if (!stripeCheckoutSession) {

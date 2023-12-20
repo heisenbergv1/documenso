@@ -1,3 +1,8 @@
+import type Stripe from 'stripe';
+
+import { transferTeamSubscription } from '@documenso/ee/server-only/stripe/transfer-team-subscription';
+import { mapStripeSubscriptionToPrismaUpsertAction } from '@documenso/ee/server-only/stripe/webhook/on-subscription-updated';
+import { IS_BILLING_ENABLED } from '@documenso/lib/constants/app';
 import { prisma } from '@documenso/prisma';
 import { TeamMemberRole } from '@documenso/prisma/client';
 
@@ -24,7 +29,31 @@ export const transferTeamOwnership = async ({ token }: TransferTeamOwnershipOpti
       },
     });
 
-    // Todo: Teams - Handle billing.
+    const newOwnerUser = await tx.user.findFirstOrThrow({
+      where: {
+        id: newOwnerUserId,
+      },
+      include: {
+        Subscription: true,
+      },
+    });
+
+    let newTeamSubscription: Stripe.Subscription | null = null;
+
+    if (IS_BILLING_ENABLED) {
+      newTeamSubscription = await transferTeamSubscription({
+        user: newOwnerUser,
+        team,
+      });
+    }
+
+    if (newTeamSubscription) {
+      await tx.subscription.upsert(
+        mapStripeSubscriptionToPrismaUpsertAction(newOwnerUser.id, newTeamSubscription),
+      );
+    }
+
+    // Todo: Teams - Add billing message in email indicating that billing will be passed on when transferring a team.
 
     await tx.team.update({
       where: {
@@ -37,6 +66,7 @@ export const transferTeamOwnership = async ({ token }: TransferTeamOwnershipOpti
       },
       data: {
         ownerUserId: newOwnerUserId,
+        subscriptionId: newTeamSubscription?.id ?? null,
         members: {
           update: {
             where: {

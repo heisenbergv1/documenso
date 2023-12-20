@@ -9,28 +9,28 @@ import { TeamInviteEmailTemplate } from '@documenso/email/templates/team-invite'
 import { FROM_ADDRESS, FROM_NAME } from '@documenso/lib/constants/email';
 import { prisma } from '@documenso/prisma';
 import { TeamMemberInviteStatus } from '@documenso/prisma/client';
-import type { TInviteTeamMembersMutationSchema } from '@documenso/trpc/server/team-router/schema';
+import type { TCreateTeamMemberInvitesMutationSchema } from '@documenso/trpc/server/team-router/schema';
 
 import { WEBAPP_BASE_URL } from '../../constants/app';
 import { AppError } from '../../errors/app-error';
 import { getTeamById } from './get-teams';
 
-export type InviteTeamMembersOptions = {
+export type CreateTeamMemberInvitesOptions = {
   userId: number;
   userName: string;
   teamId: number;
-  invitations: TInviteTeamMembersMutationSchema['invitations'];
+  invitations: TCreateTeamMemberInvitesMutationSchema['invitations'];
 };
 
 /**
  * Invite team members via email to join a team.
  */
-export const inviteTeamMembers = async ({
+export const createTeamMemberInvites = async ({
   userId,
   userName,
   teamId,
   invitations,
-}: InviteTeamMembersOptions) => {
+}: CreateTeamMemberInvitesOptions) => {
   const [team, currentTeamMemberEmails, currentTeamMemberInviteEmails] = await Promise.all([
     getTeamById({ userId, teamId }),
     getTeamMemberEmails(teamId),

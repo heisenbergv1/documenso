@@ -1,11 +1,13 @@
 import { hash } from 'bcrypt';
 
 import { getStripeCustomerByUser } from '@documenso/ee/server-only/stripe/get-customer';
+import { updateSubscriptionItemQuantity } from '@documenso/ee/server-only/stripe/update-subscription-item-quantity';
 import { prisma } from '@documenso/prisma';
-import { IdentityProvider } from '@documenso/prisma/client';
+import { IdentityProvider, Prisma, TeamMemberInviteStatus } from '@documenso/prisma/client';
 
+import { IS_BILLING_ENABLED } from '../../constants/app';
 import { SALT_ROUNDS } from '../../constants/auth';
-import { getFlag } from '../../universal/get-feature-flag';
+import { getTeamSeatPriceId } from '../../utils/billing';
 
 export interface CreateUserOptions {
   name: string;
@@ -15,8 +17,6 @@ export interface CreateUserOptions {
 }
 
 export const createUser = async ({ name, email, password, signature }: CreateUserOptions) => {
-  const isBillingEnabled = await getFlag('app_billing');
-
   const hashedPassword = await hash(password, SALT_ROUNDS);
 
   const userExists = await prisma.user.findFirst({
@@ -44,9 +44,9 @@ export const createUser = async ({ name, email, password, signature }: CreateUse
       where: {
         email: {
           equals: email,
-          mode: 'insensitive',
+          mode: Prisma.QueryMode.insensitive,
         },
-        status: 'ACCEPTED', // Todo: Teams use enum.
+        status: TeamMemberInviteStatus.ACCEPTED,
       },
     });
 
@@ -66,13 +66,35 @@ export const createUser = async ({ name, email, password, signature }: CreateUse
             id: invite.id,
           },
         });
+
+        if (IS_BILLING_ENABLED) {
+          const team = await tx.team.findFirstOrThrow({
+            where: {
+              id: invite.teamId,
+            },
+            include: {
+              members: {
+                select: {
+                  id: true,
+                },
+              },
+            },
+          });
+
+          if (team.subscriptionId) {
+            await updateSubscriptionItemQuantity({
+              priceId: getTeamSeatPriceId(),
+              subscriptionId: team.subscriptionId,
+              quantity: team.members.length,
+            });
+          }
+        }
       }),
     );
 
-    if (isBillingEnabled) {
+    if (IS_BILLING_ENABLED) {
       try {
-        const session = await getStripeCustomerByUser(user);
-        return session.user;
+        return await getStripeCustomerByUser(user).then((session) => session.user);
       } catch (err) {
         console.error(err);
       }

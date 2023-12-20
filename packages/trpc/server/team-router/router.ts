@@ -2,6 +2,7 @@ import { AppError } from '@documenso/lib/errors/app-error';
 import { addTeamEmailVerification } from '@documenso/lib/server-only/team/add-team-email-verification';
 import { createTeam } from '@documenso/lib/server-only/team/create-team';
 import { createTeamPendingCheckoutSession } from '@documenso/lib/server-only/team/create-team-checkout-session';
+import { createTeamMemberInvites } from '@documenso/lib/server-only/team/create-team-member-invites';
 import { deleteTeam } from '@documenso/lib/server-only/team/delete-team';
 import { deleteTeamEmail } from '@documenso/lib/server-only/team/delete-team-email';
 import { deleteTeamEmailVerification } from '@documenso/lib/server-only/team/delete-team-email-verification';
@@ -16,7 +17,6 @@ import { findTeamsPending } from '@documenso/lib/server-only/team/find-teams-pen
 import { getTeamEmailByEmail } from '@documenso/lib/server-only/team/get-team-email-by-email';
 import { getTeamMembers } from '@documenso/lib/server-only/team/get-team-members';
 import { getTeamById, getTeams } from '@documenso/lib/server-only/team/get-teams';
-import { inviteTeamMembers } from '@documenso/lib/server-only/team/invite-team-members';
 import { leaveTeam } from '@documenso/lib/server-only/team/leave-team';
 import { requestTeamOwnershipTransfer } from '@documenso/lib/server-only/team/request-team-ownership-transfer';
 import { resendTeamEmailVerification } from '@documenso/lib/server-only/team/resend-team-email-verification';
@@ -28,7 +28,9 @@ import { updateTeamMember } from '@documenso/lib/server-only/team/update-team-me
 import { authenticatedProcedure, router } from '../trpc';
 import {
   ZAddTeamEmailVerificationMutationSchema,
+  ZCreateTeamMemberInvitesMutationSchema,
   ZCreateTeamMutationSchema,
+  ZCreateTeamPendingCheckoutMutationSchema,
   ZDeleteTeamEmailMutationSchema,
   ZDeleteTeamEmailVerificationMutationSchema,
   ZDeleteTeamMemberInvitationsMutationSchema,
@@ -42,7 +44,6 @@ import {
   ZFindTeamsQuerySchema,
   ZGetTeamMembersQuerySchema,
   ZGetTeamQuerySchema,
-  ZInviteTeamMembersMutationSchema,
   ZLeaveTeamMutationSchema,
   ZRequestTeamOwnerhsipTransferMutationSchema,
   ZResendTeamEmailVerificationMutationSchema,
@@ -90,8 +91,24 @@ export const teamRouter = router({
       }
     }),
 
+  createTeamMemberInvites: authenticatedProcedure
+    .input(ZCreateTeamMemberInvitesMutationSchema)
+    .mutation(async ({ input, ctx }) => {
+      try {
+        return await createTeamMemberInvites({
+          userId: ctx.user.id,
+          userName: ctx.user.name ?? '',
+          ...input,
+        });
+      } catch (err) {
+        console.error(err);
+
+        throw AppError.parseErrorToTRPCError(err);
+      }
+    }),
+
   createTeamPendingCheckout: authenticatedProcedure
-    .input(ZDeleteTeamPendingMutationSchema)
+    .input(ZCreateTeamPendingCheckoutMutationSchema)
     .mutation(async ({ input, ctx }) => {
       try {
         return await createTeamPendingCheckoutSession({
@@ -109,11 +126,9 @@ export const teamRouter = router({
     .input(ZDeleteTeamMutationSchema)
     .mutation(async ({ input, ctx }) => {
       try {
-        const { teamId } = input;
-
         return await deleteTeam({
           userId: ctx.user.id,
-          teamId,
+          ...input,
         });
       } catch (err) {
         console.error(err);
@@ -169,12 +184,9 @@ export const teamRouter = router({
     .input(ZDeleteTeamMembersMutationSchema)
     .mutation(async ({ input, ctx }) => {
       try {
-        const { teamId, teamMemberIds } = input;
-
         return await deleteTeamMembers({
           userId: ctx.user.id,
-          teamId,
-          teamMemberIds,
+          ...input,
         });
       } catch (err) {
         console.error(err);
@@ -313,25 +325,6 @@ export const teamRouter = router({
     }
   }),
 
-  inviteTeamMembers: authenticatedProcedure
-    .input(ZInviteTeamMembersMutationSchema)
-    .mutation(async ({ input, ctx }) => {
-      try {
-        const { teamId, invitations } = input;
-
-        return await inviteTeamMembers({
-          userId: ctx.user.id,
-          userName: ctx.user.name ?? '',
-          teamId,
-          invitations,
-        });
-      } catch (err) {
-        console.error(err);
-
-        throw AppError.parseErrorToTRPCError(err);
-      }
-    }),
-
   leaveTeam: authenticatedProcedure
     .input(ZLeaveTeamMutationSchema)
     .mutation(async ({ input, ctx }) => {
@@ -396,13 +389,10 @@ export const teamRouter = router({
     .input(ZRequestTeamOwnerhsipTransferMutationSchema)
     .mutation(async ({ input, ctx }) => {
       try {
-        const { teamId, newOwnerUserId } = input;
-
         return await requestTeamOwnershipTransfer({
           userId: ctx.user.id,
           userName: ctx.user.name ?? '',
-          teamId,
-          newOwnerUserId,
+          ...input,
         });
       } catch (err) {
         console.error(err);

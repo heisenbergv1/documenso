@@ -2,7 +2,7 @@ import { prisma } from '@documenso/prisma';
 
 import { TEAM_MEMBER_ROLE_PERMISSIONS_MAP } from '../../constants/teams';
 import { AppError } from '../../errors/app-error';
-import { sendTeamMemberInviteEmail } from './invite-team-members';
+import { sendTeamMemberInviteEmail } from './create-team-member-invites';
 
 export type ResendTeamMemberInvitationOptions = {
   /**

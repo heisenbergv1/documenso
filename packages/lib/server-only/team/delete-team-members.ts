@@ -1,6 +1,9 @@
+import { updateSubscriptionItemQuantity } from '@documenso/ee/server-only/stripe/update-subscription-item-quantity';
 import { prisma } from '@documenso/prisma';
 
+import { IS_BILLING_ENABLED } from '../../constants/app';
 import { TEAM_MEMBER_ROLE_PERMISSIONS_MAP } from '../../constants/teams';
+import { getTeamSeatPriceId } from '../../utils/billing';
 
 export type DeleteTeamMembersOptions = {
   /**
@@ -52,5 +55,19 @@ export const deleteTeamMembers = async ({
         },
       },
     });
+
+    if (IS_BILLING_ENABLED && team.subscriptionId) {
+      const numberOfSeats = await tx.teamMember.count({
+        where: {
+          teamId,
+        },
+      });
+
+      await updateSubscriptionItemQuantity({
+        priceId: getTeamSeatPriceId(),
+        subscriptionId: team.subscriptionId,
+        quantity: numberOfSeats,
+      });
+    }
   });
 };

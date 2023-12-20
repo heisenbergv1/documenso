@@ -2,13 +2,13 @@ import { prisma } from '@documenso/prisma';
 
 export type DeleteTeamPendingOptions = {
   userId: number;
-  teamPendingId: number;
+  pendingTeamId: number;
 };
 
-export const deleteTeamPending = async ({ userId, teamPendingId }: DeleteTeamPendingOptions) => {
+export const deleteTeamPending = async ({ userId, pendingTeamId }: DeleteTeamPendingOptions) => {
   await prisma.teamPending.delete({
     where: {
-      id: teamPendingId,
+      id: pendingTeamId,
       ownerUserId: userId,
     },
   });

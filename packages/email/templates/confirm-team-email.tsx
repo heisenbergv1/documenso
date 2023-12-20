@@ -99,7 +99,7 @@ export const ConfirmTeamEmailTemplate = ({
                 <Section className="mb-6 mt-8 text-center">
                   <Button
                     className="bg-documenso-500 inline-flex items-center justify-center rounded-lg px-6 py-3 text-center text-sm font-medium text-black no-underline"
-                    href={`${baseUrl}/verify/team/email/${token}`}
+                    href={`${baseUrl}/team/verify/email/${token}`}
                   >
                     Accept
                   </Button>

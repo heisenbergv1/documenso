@@ -43,7 +43,9 @@ export default async function VerifyTeamTransferPage({
 
   try {
     await transferTeamOwnership({ token });
-  } catch {
+  } catch (e) {
+    console.error(e);
+
     return (
       <div>
         <h1 className="text-4xl font-semibold">Team ownership transfer</h1>

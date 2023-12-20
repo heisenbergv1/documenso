@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { TEAM_MEMBER_ROLE_MAP } from '@documenso/lib/constants/teams';
 import { TeamMemberRole } from '@documenso/prisma/client';
 import { trpc } from '@documenso/trpc/react';
-import { ZInviteTeamMembersMutationSchema } from '@documenso/trpc/server/team-router/schema';
+import { ZCreateTeamMemberInvitesMutationSchema } from '@documenso/trpc/server/team-router/schema';
 import { cn } from '@documenso/ui/lib/utils';
 import { Button } from '@documenso/ui/primitives/button';
 import {
@@ -43,7 +43,7 @@ import { useToast } from '@documenso/ui/primitives/use-toast';
 
 export const ZInviteTeamMembersFormSchema = z
   .object({
-    invitations: ZInviteTeamMembersMutationSchema.shape.invitations,
+    invitations: ZCreateTeamMemberInvitesMutationSchema.shape.invitations,
   })
   // Todo: Teams
   .refine(
@@ -93,7 +93,7 @@ export default function InviteTeamMembersDialog({
     name: 'invitations',
   });
 
-  const { mutateAsync: inviteTeamMembers } = trpc.team.inviteTeamMembers.useMutation();
+  const { mutateAsync: createTeamMemberInvites } = trpc.team.createTeamMemberInvites.useMutation();
 
   const onAddTeamMemberInvite = () => {
     appendTeamMemberInvite({
@@ -104,7 +104,7 @@ export default function InviteTeamMembersDialog({
 
   const onFormSubmit = async ({ invitations }: TInviteTeamMembersFormSchema) => {
     try {
-      await inviteTeamMembers({
+      await createTeamMemberInvites({
         teamId,
         invitations,
       });

@@ -1,7 +1,10 @@
 import Link from 'next/link';
 
+import { updateSubscriptionItemQuantity } from '@documenso/ee/server-only/stripe/update-subscription-item-quantity';
+import { IS_BILLING_ENABLED } from '@documenso/lib/constants/app';
 import { getServerComponentSession } from '@documenso/lib/next-auth/get-server-component-session';
 import { getTeamById } from '@documenso/lib/server-only/team/get-teams';
+import { getTeamSeatPriceId } from '@documenso/lib/utils/billing';
 import { prisma } from '@documenso/prisma';
 import { TeamMemberInviteStatus } from '@documenso/prisma/client';
 import { Button } from '@documenso/ui/primitives/button';
@@ -52,20 +55,35 @@ export default async function AcceptInvitationPage({
 
   // Directly convert the team member invite to a team member if they already have an account.
   if (user) {
-    await prisma.$transaction([
-      prisma.teamMember.create({
+    await prisma.$transaction(async (tx) => {
+      await tx.teamMember.create({
         data: {
           teamId: teamMemberInvite.teamId,
           userId: user.id,
           role: teamMemberInvite.role,
         },
-      }),
-      prisma.teamMemberInvite.delete({
+      });
+
+      await tx.teamMemberInvite.delete({
         where: {
           id: teamMemberInvite.id,
         },
-      }),
-    ]);
+      });
+
+      if (IS_BILLING_ENABLED && team.subscriptionId) {
+        const numberOfSeats = await tx.teamMember.count({
+          where: {
+            teamId: teamMemberInvite.teamId,
+          },
+        });
+
+        await updateSubscriptionItemQuantity({
+          priceId: getTeamSeatPriceId(),
+          subscriptionId: team.subscriptionId,
+          quantity: numberOfSeats,
+        });
+      }
+    });
   }
 
   // Set the team invite status to accepted, which is checked during user creation

@@ -1,11 +1,15 @@
 import { z } from 'zod';
 
 import { getCheckoutSession } from '@documenso/ee/server-only/stripe/get-checkout-session';
+import { getStripeCustomerIdByUser } from '@documenso/ee/server-only/stripe/get-customer';
+import {
+  getTeamSeatPriceId,
+  isSomeSubscriptionsActiveAndCommunityPlan,
+} from '@documenso/lib/utils/billing';
 import { prisma } from '@documenso/prisma';
-import type { Subscription } from '@documenso/prisma/client';
-import { Prisma, SubscriptionStatus, TeamMemberRole } from '@documenso/prisma/client';
+import { Prisma, TeamMemberRole } from '@documenso/prisma/client';
 
-import { WEBAPP_BASE_URL } from '../../constants/app';
+import { IS_BILLING_ENABLED, WEBAPP_BASE_URL } from '../../constants/app';
 import { AppError, AppErrorCode } from '../../errors/app-error';
 
 export type CreateTeamOptions = {
@@ -53,10 +57,11 @@ export const createTeam = async ({
     },
   });
 
-  const isBillingEnabled = process.env.NEXT_PUBLIC_FEATURE_BILLING_ENABLED === 'true';
-  const isUserSubscriptionValidForTeams = isSubscriptionActiveAndCommunityPlan(user.Subscription);
+  const isUserSubscriptionValidForTeams = isSomeSubscriptionsActiveAndCommunityPlan(
+    user.Subscription,
+  );
 
-  const isPaymentRequired = isBillingEnabled && !isUserSubscriptionValidForTeams;
+  const isPaymentRequired = IS_BILLING_ENABLED && !isUserSubscriptionValidForTeams;
 
   try {
     // Create the team directly if no payment is required.
@@ -94,11 +99,7 @@ export const createTeam = async ({
         throw new AppError(AppErrorCode.ALREADY_EXISTS, 'Team URL already exists.');
       }
 
-      if (!process.env.NEXT_PUBLIC_STRIPE_TEAM_SEAT_PRICE_ID) {
-        throw new AppError('INVALID_CONFIG', 'Stripe team seat price ID is not set.');
-      }
-
-      await prisma.teamPending.create({
+      const pendingTeam = await tx.teamPending.create({
         data: {
           name,
           url: teamUrl,
@@ -106,14 +107,19 @@ export const createTeam = async ({
         },
       });
 
+      const stripeCustomerId = await getStripeCustomerIdByUser(user);
+
       const stripeCheckoutSession = await getCheckoutSession({
-        customerId: '', // Todo: Teams
-        priceId: process.env.NEXT_PUBLIC_STRIPE_TEAM_SEAT_PRICE_ID,
+        customerId: stripeCustomerId,
+        priceId: getTeamSeatPriceId(),
         returnUrl: `${WEBAPP_BASE_URL}/settings/teams`,
+        subscriptionMetadata: {
+          pendingTeamId: pendingTeam.id.toString(),
+        },
       });
 
       if (!stripeCheckoutSession) {
-        throw new Error('No stripe checkout available');
+        throw new AppError('Unable to create checkout session');
       }
 
       return {
@@ -138,14 +144,43 @@ export const createTeam = async ({
   }
 };
 
-/**
- * Returns true if there is a subscription that is active and is a community plan.
- */
-const isSubscriptionActiveAndCommunityPlan = (subscriptions: Subscription[]) => {
-  return subscriptions.some(
-    (subscription) =>
-      subscription.status === SubscriptionStatus.ACTIVE &&
-      (subscription.planId === process.env.NEXT_PUBLIC_STRIPE_COMMUNITY_PLAN_MONTHLY_PRICE_ID ||
-        subscription.planId === process.env.NEXT_PUBLIC_STRIPE_COMMUNITY_PLAN_YEARLY_PRICE_ID),
-  );
+export type CreateTeamFromPendingTeamOptions = {
+  pendingTeamId: number;
+  subscriptionId: string;
+};
+
+export const createTeamFromPendingTeam = async ({
+  pendingTeamId,
+  subscriptionId,
+}: CreateTeamFromPendingTeamOptions) => {
+  await prisma.$transaction(async (tx) => {
+    const pendingTeam = await tx.teamPending.findUniqueOrThrow({
+      where: {
+        id: pendingTeamId,
+      },
+    });
+
+    await tx.teamPending.delete({
+      where: {
+        id: pendingTeamId,
+      },
+    });
+
+    await tx.team.create({
+      data: {
+        name: pendingTeam.name,
+        url: pendingTeam.url,
+        ownerUserId: pendingTeam.ownerUserId,
+        subscriptionId,
+        members: {
+          create: [
+            {
+              userId: pendingTeam.ownerUserId,
+              role: TeamMemberRole.ADMIN,
+            },
+          ],
+        },
+      },
+    });
+  });
 };

@@ -45,14 +45,14 @@ export default function UserTeamsPendingDataTable() {
 
   const { mutateAsync: createTeamPendingCheckout } =
     trpc.team.createTeamPendingCheckout.useMutation({
-      onSettled: (_data, _error, { teamPendingId }) => removeIdFromMutatingTeamIds(teamPendingId),
-      onMutate: ({ teamPendingId }) => addIdToMutatingTeamIds(teamPendingId, 'checkout'),
+      onSettled: (_data, _error, { pendingTeamId }) => removeIdFromMutatingTeamIds(pendingTeamId),
+      onMutate: ({ pendingTeamId }) => addIdToMutatingTeamIds(pendingTeamId, 'checkout'),
       onSuccess: (checkoutUrl) => window.open(checkoutUrl, '_blank'),
     });
 
   const { mutateAsync: deleteTeamPending } = trpc.team.deleteTeamPending.useMutation({
-    onSettled: (_data, _error, { teamPendingId }) => removeIdFromMutatingTeamIds(teamPendingId),
-    onMutate: ({ teamPendingId }) => addIdToMutatingTeamIds(teamPendingId, 'delete'),
+    onSettled: (_data, _error, { pendingTeamId }) => removeIdFromMutatingTeamIds(pendingTeamId),
+    onMutate: ({ pendingTeamId }) => addIdToMutatingTeamIds(pendingTeamId, 'delete'),
     onSuccess: () => {
       toast({
         title: 'Success',
@@ -77,17 +77,17 @@ export default function UserTeamsPendingDataTable() {
     });
   };
 
-  const addIdToMutatingTeamIds = (teamPendingId: number, type: 'checkout' | 'delete') => {
+  const addIdToMutatingTeamIds = (pendingTeamId: number, type: 'checkout' | 'delete') => {
     setMutatingTeamIds((prev) => ({
       ...prev,
-      [teamPendingId]: type,
+      [pendingTeamId]: type,
     }));
   };
 
-  const removeIdFromMutatingTeamIds = (teamPendingId: number) => {
+  const removeIdFromMutatingTeamIds = (pendingTeamId: number) => {
     setMutatingTeamIds((prev) => {
       const ids = { ...prev };
-      delete ids[teamPendingId];
+      delete ids[pendingTeamId];
       return ids;
     });
   };
@@ -129,7 +129,7 @@ export default function UserTeamsPendingDataTable() {
                 variant="outline"
                 disabled={Boolean(mutatingTeamIds[row.original.id])}
                 loading={mutatingTeamIds[row.original.id] === 'checkout'}
-                onClick={async () => createTeamPendingCheckout({ teamPendingId: row.original.id })}
+                onClick={async () => createTeamPendingCheckout({ pendingTeamId: row.original.id })}
               >
                 Pay
               </Button>
@@ -138,7 +138,7 @@ export default function UserTeamsPendingDataTable() {
                 variant="destructive"
                 disabled={Boolean(mutatingTeamIds[row.original.id])}
                 loading={mutatingTeamIds[row.original.id] === 'delete'}
-                onClick={async () => deleteTeamPending({ teamPendingId: row.original.id })}
+                onClick={async () => deleteTeamPending({ pendingTeamId: row.original.id })}
               >
                 Remove
               </Button>

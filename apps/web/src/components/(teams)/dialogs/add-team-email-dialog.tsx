@@ -8,10 +8,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Plus } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { z } from 'zod';
+import type { z } from 'zod';
 
 import { AppError, AppErrorCode } from '@documenso/lib/errors/app-error';
 import { trpc } from '@documenso/trpc/react';
+import { ZAddTeamEmailVerificationMutationSchema } from '@documenso/trpc/server/team-router/schema';
 import { Button } from '@documenso/ui/primitives/button';
 import {
   Dialog,
@@ -38,9 +39,9 @@ export type AddTeamEmailDialogProps = {
   trigger?: React.ReactNode;
 } & Omit<DialogPrimitive.DialogProps, 'children'>;
 
-export const ZAddTeamEmailFormSchema = z.object({
-  name: z.string().trim().min(1, { message: 'Please enter a valid name.' }),
-  email: z.string().trim().email().min(1, 'Please enter a valid email.'),
+export const ZAddTeamEmailFormSchema = ZAddTeamEmailVerificationMutationSchema.pick({
+  name: true,
+  email: true,
 });
 
 export type TAddTeamEmailFormSchema = z.infer<typeof ZAddTeamEmailFormSchema>;

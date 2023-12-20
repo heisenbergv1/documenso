@@ -40,7 +40,15 @@ export const ProfileDropdown = ({ user, teams: initialTeamsData }: ProfileDropdo
 
   const teams = teamsQueryResult && teamsQueryResult.length > 0 ? teamsQueryResult : null;
 
-  const selectedTeam = teams?.find((team) => pathname?.startsWith(`/t/${team.url}`));
+  const isPathTeamUrl = (teamUrl: string) => {
+    if (!pathname || !pathname.startsWith(`/t/`)) {
+      return false;
+    }
+
+    return pathname.split('/')[2] === teamUrl;
+  };
+
+  const selectedTeam = teams?.find((team) => isPathTeamUrl(team.url));
 
   const formatAvatarFallback = (teamName?: string) => {
     if (teamName !== undefined) {
@@ -94,7 +102,7 @@ export const ProfileDropdown = ({ user, teams: initialTeamsData }: ProfileDropdo
               <Link href="/">
                 <AvatarWithText
                   avatarFallback={formatAvatarFallback()}
-                  primaryText={selectedTeam ? selectedTeam.name : user.name}
+                  primaryText={user.name}
                   secondaryText={formatSecondaryAvatarText()}
                   rightSideComponent={
                     !pathname?.startsWith(`/t/`) && (
@@ -149,7 +157,7 @@ export const ProfileDropdown = ({ user, teams: initialTeamsData }: ProfileDropdo
                     primaryText={team.name}
                     secondaryText={formatSecondaryAvatarText(team)}
                     rightSideComponent={
-                      pathname?.startsWith(`/t/${team.url}`) && (
+                      isPathTeamUrl(team.url) && (
                         <CheckCircle2 className="ml-auto fill-black text-white dark:fill-white dark:text-black" />
                       )
                     }

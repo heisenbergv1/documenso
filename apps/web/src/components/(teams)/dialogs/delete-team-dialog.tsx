@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
+import { AppError } from '@documenso/lib/errors/app-error';
 import { trpc } from '@documenso/trpc/react';
 import { Button } from '@documenso/ui/primitives/button';
 import {
@@ -28,6 +29,7 @@ import {
   FormMessage,
 } from '@documenso/ui/primitives/form/form';
 import { Input } from '@documenso/ui/primitives/input';
+import type { Toast } from '@documenso/ui/primitives/use-toast';
 import { useToast } from '@documenso/ui/primitives/use-toast';
 
 export type DeleteTeamDialogProps = {
@@ -73,13 +75,27 @@ export default function DeleteTeamDialog({ trigger, teamId, teamName }: DeleteTe
 
       router.push('/settings/teams');
     } catch (err) {
-      toast({
+      const error = AppError.parseError(err);
+
+      let toastError: Toast = {
         title: 'An unknown error occurred',
         variant: 'destructive',
         duration: 10000,
         description:
           'We encountered an unknown error while attempting to delete this team. Please try again later.',
-      });
+      };
+
+      if (error.code === 'resource_missing') {
+        toastError = {
+          title: 'Unable to delete team',
+          variant: 'destructive',
+          duration: 15000,
+          description:
+            'Something went wrong while updating the team billing subscription, please contact support.',
+        };
+      }
+
+      toast(toastError);
     }
   };
 

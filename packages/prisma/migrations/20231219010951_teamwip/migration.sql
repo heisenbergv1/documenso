@@ -13,6 +13,7 @@ CREATE TABLE "Team" (
     "name" TEXT NOT NULL,
     "url" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "subscriptionId" TEXT,
     "ownerUserId" INTEGER NOT NULL,
 
     CONSTRAINT "Team_pkey" PRIMARY KEY ("id")
@@ -92,6 +93,9 @@ CREATE TABLE "TeamMemberInvite" (
 CREATE UNIQUE INDEX "Team_url_key" ON "Team"("url");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "Team_subscriptionId_key" ON "Team"("subscriptionId");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "TeamPending_url_key" ON "TeamPending"("url");
 
 -- CreateIndex
@@ -126,6 +130,9 @@ ALTER TABLE "Document" ADD CONSTRAINT "Document_teamId_fkey" FOREIGN KEY ("teamI
 
 -- AddForeignKey
 ALTER TABLE "Team" ADD CONSTRAINT "Team_ownerUserId_fkey" FOREIGN KEY ("ownerUserId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Team" ADD CONSTRAINT "Team_subscriptionId_fkey" FOREIGN KEY ("subscriptionId") REFERENCES "Subscription"("planId") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "TeamPending" ADD CONSTRAINT "TeamPending_ownerUserId_fkey" FOREIGN KEY ("ownerUserId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
